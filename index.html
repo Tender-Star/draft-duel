@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Draft Duel — 90-Second Esports Draft Prediction</title>
+<meta name="description" content="Draft a fictional esports roster in five picks, predict your MVP, then watch an explainable round-by-round simulation.">
+<style>
+  :root{
+    --bg:#070a14; --bg2:#0d1226; --panel:#121a33; --panel2:#182242;
+    --line:#26325e; --text:#eef2ff; --muted:#9aa7cc; --cyan:#22d3ee;
+    --violet:#8b5cf6; --pink:#f472b6; --gold:#fbbf24; --green:#34d399;
+    --red:#fb7185; --radius:18px;
+    --shadow:0 18px 50px rgba(0,0,0,.45);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:
+      radial-gradient(900px 500px at 15% -10%,rgba(139,92,246,.35),transparent 60%),
+      radial-gradient(900px 500px at 90% 0%,rgba(34,211,238,.28),transparent 60%),
+      radial-gradient(700px 600px at 50% 115%,rgba(244,114,182,.18),transparent 60%),
+      linear-gradient(180deg,var(--bg),var(--bg2));
+    color:var(--text);min-height:100vh;padding:18px 14px 48px;
+  }
+  .wrap{max-width:1060px;margin:0 auto}
+  header{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+  .brand{display:flex;align-items:center;gap:14px}
+  .logo{width:54px;height:54px;flex:0 0 auto;filter:drop-shadow(0 6px 18px rgba(34,211,238,.45))}
+  h1{font-size:clamp(28px,5vw,44px);letter-spacing:.5px;line-height:1;
+     background:linear-gradient(90deg,#fff,var(--cyan) 45%,var(--violet) 75%,var(--pink));
+     -webkit-background-clip:text;background-clip:text;color:transparent}
+  .tagline{color:var(--muted);font-size:14px;margin-top:5px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{background:rgba(18,26,51,.85);border:1px solid var(--line);border-radius:999px;
+        padding:7px 13px;font-size:13px;color:var(--muted)}
+  .chip b{color:var(--text)}
+  .chip .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);
+             margin-right:6px;box-shadow:0 0 10px var(--green);animation:pulse 1.6s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .panel{background:linear-gradient(180deg,rgba(24,34,66,.92),rgba(13,18,38,.94));
+         border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);
+         padding:clamp(18px,3.5vw,32px);animation:rise .45s ease both}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  h2{font-size:clamp(21px,3.4vw,30px);margin-bottom:8px}
+  h3{font-size:16px;letter-spacing:.4px;text-transform:uppercase;color:var(--cyan);margin-bottom:10px}
+  p.lead{color:var(--muted);line-height:1.65;max-width:72ch}
+  .grid{display:grid;gap:16px}
+  .grid.cols3{grid-template-columns:repeat(3,1fr)}
+  .grid.cols2{grid-template-columns:repeat(2,1fr)}
+  @media(max-width:760px){.grid.cols3,.grid.cols2{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);
+        border-radius:16px;padding:18px;transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+  button.card{width:100%;text-align:left;color:var(--text);cursor:pointer;font:inherit}
+  button.card:hover,button.card:focus-visible{transform:translateY(-4px);border-color:var(--cyan);
+        box-shadow:0 14px 34px rgba(34,211,238,.22);outline:none}
+  button.card.selected{border-color:var(--gold);box-shadow:0 0 0 2px rgba(251,191,36,.55),0 14px 34px rgba(251,191,36,.18)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;border:none;cursor:pointer;
+       font:inherit;font-weight:700;border-radius:999px;padding:14px 28px;font-size:16px;color:#04121a;
+       background:linear-gradient(90deg,var(--cyan),#67e8f9);box-shadow:0 10px 28px rgba(34,211,238,.35);
+       transition:transform .15s ease,box-shadow .15s ease}
+  .btn:hover{transform:translateY(-2px);box-shadow:0 16px 36px rgba(34,211,238,.45)}
+  .btn.secondary{background:transparent;color:var(--text);border:1px solid var(--line);box-shadow:none}
+  .btn.secondary:hover{border-color:var(--cyan)}
+  .btn.small{padding:9px 18px;font-size:14px}
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .row.between{justify-content:space-between}
+  .mt{margin-top:20px}.mt-s{margin-top:12px}
+  .how{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:20px}
+  @media(max-width:760px){.how{grid-template-columns:1fr}}
+  .how .step{background:rgba(7,10,20,.45);border:1px dashed var(--line);border-radius:14px;padding:16px}
+  .how .num{font-size:26px;font-weight:800;color:var(--cyan)}
+  .how p{color:var(--muted);font-size:14px;line-height:1.6;margin-top:6px}
+  .seg{display:inline-flex;background:rgba(7,10,20,.55);border:1px solid var(--line);border-radius:999px;padding:4px;gap:4px}
+  .seg button{border:none;background:transparent;color:var(--muted);font:inherit;font-weight:600;
+              padding:8px 16px;border-radius:999px;cursor:pointer}
+  .seg button.on{background:linear-gradient(90deg,var(--violet),var(--pink));color:#fff}
+  /* player cards */
+  .pcard{position:relative;overflow:hidden}
+  .pcard::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;
+                 background:linear-gradient(90deg,var(--cyan),var(--violet),var(--pink))}
+  .phead{display:flex;gap:14px;align-items:center;margin-bottom:14px}
+  .avatar{width:58px;height:58px;border-radius:16px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;
+          font-weight:800;font-size:20px;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.5);
+          border:1px solid rgba(255,255,255,.25)}
+  .pname{font-size:21px;font-weight:800;line-height:1.15}
+  .prole{color:var(--muted);font-size:13px;margin-top:3px}
+  .ovr{margin-left:auto;text-align:center}
+  .ovr .v{font-size:30px;font-weight:800;color:var(--gold);line-height:1}
+  .ovr .k{font-size:10px;letter-spacing:1.5px;color:var(--muted)}
+  .stat{display:grid;grid-template-columns:44px 1fr 34px;gap:10px;align-items:center;margin:7px 0;font-size:13px}
+  .stat .k{color:var(--muted);font-weight:700;letter-spacing:.6px}
+  .stat .v{text-align:right;font-weight:700}
+  .bar{height:9px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:99px;width:0;transition:width .7s cubic-bezier(.2,.8,.2,1)}
+  .tags{display:flex;gap:7px;flex-wrap:wrap;margin-top:13px}
+  .tag{font-size:12px;font-weight:700;border-radius:999px;padding:5px 11px;border:1px solid var(--line);color:var(--muted)}
+  .tag.style{color:#04121a;border:none}
+  .tag.aggro{background:linear-gradient(90deg,#fb7185,#f472b6)}
+  .tag.control{background:linear-gradient(90deg,#38bdf8,#22d3ee)}
+  .tag.sustain{background:linear-gradient(90deg,#34d399,#a3e635)}
+  .tag.trait{color:var(--gold);border-color:rgba(251,191,36,.5)}
+  .trait-desc{color:var(--muted);font-size:13px;line-height:1.55;margin-top:9px}
+  .vs{display:flex;align-items:center;justify-content:center;font-weight:900;font-size:20px;color:var(--pink);
+      text-shadow:0 0 18px rgba(244,114,182,.6)}
+  .draft-grid{display:grid;grid-template-columns:1fr 52px 1fr;gap:8px;align-items:stretch}
+  @media(max-width:760px){.draft-grid{grid-template-columns:1fr}.vs{padding:2px 0}}
+  .timerbar{height:12px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden;margin-top:10px}
+  .timerbar i{display:block;height:100%;background:linear-gradient(90deg,var(--green),var(--gold),var(--red));
+              border-radius:99px;transition:width .1s linear}
+  .progress-dots{display:flex;gap:8px}
+  .progress-dots span{width:34px;height:8px;border-radius:99px;background:rgba(255,255,255,.13)}
+  .progress-dots span.done{background:linear-gradient(90deg,var(--cyan),var(--violet))}
+  .progress-dots span.now{background:var(--gold);animation:pulse 1s infinite}
+  .roster-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:16px}
+  @media(max-width:760px){.roster-strip{grid-template-columns:repeat(2,1fr)}}
+  .slot{background:rgba(7,10,20,.5);border:1px solid var(--line);border-radius:13px;padding:11px;min-height:86px}
+  .slot.empty{border-style:dashed;color:var(--muted);display:flex;flex-direction:column;justify-content:center}
+  .slot .r{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--cyan);font-weight:800}
+  .slot .n{font-weight:800;margin-top:4px}
+  .slot .o{color:var(--gold);font-weight:700;font-size:13px;margin-top:2px}
+  /* match */
+  .scoreboard{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:center;text-align:center}
+  .scoreboard .team{font-weight:800;font-size:clamp(16px,3vw,23px)}
+  .scoreboard .score{font-size:clamp(42px,8vw,68px);font-weight:900;line-height:1}
+  .scoreboard .clock{color:var(--gold);font-weight:800;font-size:18px}
+  .scoreboard .sub{color:var(--muted);font-size:13px;margin-top:4px}
+  .duel{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}
+  @media(max-width:760px){.duel{grid-template-columns:1fr}}
+  .fighter{background:rgba(7,10,20,.5);border:1px solid var(--line);border-radius:16px;padding:18px;transition:border-color .3s,box-shadow .3s}
+  .fighter.winner{border-color:var(--green);box-shadow:0 0 0 2px rgba(52,211,153,.5),0 16px 40px rgba(52,211,153,.18)}
+  .fighter.loser{opacity:.72}
+  .power{font-size:34px;font-weight:900;margin-top:10px}
+  .factors{list-style:none;margin-top:10px;display:grid;gap:5px;font-size:13.5px;color:var(--muted);line-height:1.5}
+  .factors b.pos{color:var(--green)} .factors b.neg{color:var(--red)}
+  .log{margin-top:18px;background:rgba(7,10,20,.55);border:1px solid var(--line);border-radius:16px;
+       padding:16px 18px;max-height:300px;overflow:auto}
+  .log h3{margin-bottom:8px}
+  .log-item{padding:9px 0;border-bottom:1px solid rgba(38,50,94,.6);font-size:14.5px;line-height:1.6;color:#dbe4ff;
+            animation:rise .4s ease both}
+  .log-item:last-child{border-bottom:none}
+  .log-item .rn{color:var(--cyan);font-weight:800}
+  /* result */
+  .result-hero{text-align:center;padding:10px 0 4px}
+  .result-hero .big{font-size:clamp(40px,8vw,72px);font-weight:900;letter-spacing:1px;line-height:1.05}
+  .win-text{background:linear-gradient(90deg,var(--gold),#fde68a,var(--pink));
+            -webkit-background-clip:text;background-clip:text;color:transparent}
+  .lose-text{color:var(--muted)}
+  .share-card{margin:22px auto 0;max-width:560px;border-radius:20px;padding:26px;text-align:center;position:relative;overflow:hidden;
+    background:linear-gradient(140deg,#1e1b4b,#0f2a4a 55%,#3b1032);border:1px solid rgba(255,255,255,.22);
+    box-shadow:0 24px 60px rgba(0,0,0,.55)}
+  .share-card::after{content:"";position:absolute;inset:-40% -20% auto;height:70%;
+    background:radial-gradient(closest-side,rgba(34,211,238,.35),transparent);pointer-events:none}
+  .share-card .sc-title{letter-spacing:3px;font-size:12px;color:var(--cyan);font-weight:800}
+  .share-card .sc-score{font-size:56px;font-weight:900;margin:8px 0 2px}
+  .share-card .sc-line{color:#c7d2fe;font-size:15px;line-height:1.7}
+  .rating{display:inline-block;margin-top:12px;font-weight:900;font-size:20px;color:#04121a;
+          background:linear-gradient(90deg,var(--gold),#fde68a);border-radius:999px;padding:7px 20px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:20px}
+  @media(max-width:760px){.kpis{grid-template-columns:repeat(2,1fr)}}
+  .kpi{background:rgba(7,10,20,.5);border:1px solid var(--line);border-radius:14px;padding:15px;text-align:center}
+  .kpi .v{font-size:24px;font-weight:900}
+  .kpi .k{color:var(--muted);font-size:12px;margin-top:4px;letter-spacing:.6px;text-transform:uppercase}
+  /* leaderboard */
+  .lb{margin-top:20px;background:rgba(7,10,20,.5);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+  .lb-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+  .lb-head h3{margin:0}
+  .lb-note{color:var(--gold);font-weight:800;font-size:14px}
+  .lb-list{list-style:none;margin-top:10px;display:grid;gap:4px}
+  .lb-row{display:grid;grid-template-columns:44px 96px 1fr auto;gap:10px;align-items:center;
+          padding:8px 10px;border-radius:10px;font-size:14px;color:#dbe4ff}
+  .lb-row:nth-child(odd){background:rgba(255,255,255,.035)}
+  .lb-row.me{background:rgba(251,191,36,.13);outline:1px solid rgba(251,191,36,.55)}
+  .lb-rank{font-weight:900;color:var(--cyan)}
+  .lb-pts{font-weight:900;color:var(--gold);white-space:nowrap}
+  .lb-meta{color:var(--muted);font-size:13px;line-height:1.45}
+  .lb-date{color:var(--muted);font-size:12.5px;white-space:nowrap}
+  .lb-empty{color:var(--muted);font-size:14px;line-height:1.6;margin-top:8px}
+  @media(max-width:760px){.lb-row{grid-template-columns:36px 84px 1fr}.lb-date{display:none}}
+  footer{color:var(--muted);font-size:13px;text-align:center;margin-top:26px;line-height:1.7}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,80px);background:#0f2a1d;color:#a7f3d0;
+         border:1px solid var(--green);padding:12px 22px;border-radius:999px;font-weight:700;z-index:50;
+         transition:transform .35s cubic-bezier(.2,.9,.3,1.2);box-shadow:var(--shadow)}
+  .toast.show{transform:translate(-50%,0)}
+  .counter-note{font-size:13.5px;color:var(--muted);line-height:1.65}
+  .counter-note b{color:var(--text)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#22d3ee"/><stop offset=".55" stop-color="#8b5cf6"/><stop offset="1" stop-color="#f472b6"/>
+          </linearGradient>
+        </defs>
+        <path d="M32 3 58 14v18c0 15-11 24-26 29C17 56 6 47 6 32V14Z" fill="url(#lg)" opacity=".92"/>
+        <path d="M20 44 44 20M44 44 20 20" stroke="#070a14" stroke-width="6" stroke-linecap="round"/>
+        <circle cx="32" cy="32" r="5" fill="#fbbf24"/>
+      </svg>
+      <div>
+        <h1>DRAFT DUEL</h1>
+        <div class="tagline">90-second esports draft &amp; prediction — every point explained.</div>
+      </div>
+    </div>
+    <div class="chips">
+      <span class="chip"><span class="dot"></span><b>Live prototype</b></span>
+      <span class="chip">⏱ <b>~90 sec</b> per match</span>
+      <span class="chip">🎲 Fictional teams &amp; players</span>
+    </div>
+  </header>
+  <main id="app" aria-live="polite"></main>
+  <footer>
+    Draft Duel is an original mini-game prototype. All teams, players and stats are fictional and generated in your browser.<br>
+    No data leaves this page — your local leaderboard lives only in this browser. Built as a single self-contained HTML file.
+  </footer>
+</div>
+<div class="toast" id="toast">Copied!</div>
+<script>
+"use strict";
+/* ============================== DATA ============================== */
+const ROLES = [
+  {id:"duelist", name:"Duelist",  icon:"⚔️", desc:"Entry fragger. Lives on ATK."},
+  {id:"igl",     name:"IGL",      icon:"🧠", desc:"In-game leader. Lives on SYN."},
+  {id:"sniper",  name:"Sniper",   icon:"🎯", desc:"Long-range closer. ATK + FORM."},
+  {id:"support", name:"Support",  icon:"🛡️", desc:"Utility anchor. DEF + SYN."},
+  {id:"flex",    name:"Flex",     icon:"🌀", desc:"Wildcard. Balanced everywhere."}
+];
+const STYLES = {
+  aggro:  {name:"Aggro",   beats:"sustain", blurb:"Fast executes. Counters Sustain."},
+  control:{name:"Control", beats:"aggro",   blurb:"Slow, methodical. Counters Aggro."},
+  sustain:{name:"Sustain", beats:"control", blurb:"Outlasts everyone. Counters Control."}
+};
+const TRAITS = [
+  {id:"clutch",   name:"Clutch",    desc:"+6 power in late rounds (7+) when the match is close."},
+  {id:"anchor",   name:"Anchor",    desc:"+5 power when defending a lead or tied."},
+  {id:"playmaker",name:"Playmaker", desc:"+4 power every round through team synergy."},
+  {id:"hot",      name:"Hot Streak",desc:"+5 power after your team wins a round."},
+  {id:"calm",     name:"Ice Cold",  desc:"Bad luck is halved — negative dice rolls hurt less."},
+  {id:"wildcard", name:"Wildcard",  desc:"Extra ±8 chaos roll every round. High risk, high reward."}
+];
+const TEAMS = [
+  {id:"vipers", name:"Neon Vipers",  emoji:"🐍", perk:"atk", perkText:"+3 ATK to the whole roster", hue:160},
+  {id:"owls",   name:"Iron Owls",    emoji:"🦉", perk:"def", perkText:"+3 DEF to the whole roster", hue:215},
+  {id:"ronin",  name:"Pixel Ronin",  emoji:"🥷", perk:"syn", perkText:"+3 SYN to the whole roster", hue:285}
+];
+const CALLSIGNS = ["Vex","Kairo","Miso","Juno","Rook","Sable","Talon","Ivy","Onyx","Pax",
+  "Rune","Halo","Drift","Echo","Fable","Grit","Nova","Quill","Rhea","Sol",
+  "Tempest","Umbra","Vale","Wisp","Yara","Zephyr","Atlas","Blitz","Cinder","Dune"];
+const DIFFS = {
+  rookie:{name:"Rookie", enemyMean:74, label:"Learn the ropes"},
+  pro:   {name:"Pro",    enemyMean:80, label:"A fair fight"},
+  legend:{name:"Legend", enemyMean:86, label:"Bring your best draft"}
+};
+const PICK_SECONDS = 10, TOTAL_ROUNDS = 9, WIN_TARGET = 5;
+
+/* ============================== UTILS ============================== */
+const $ = s => document.querySelector(s);
+const rand = (a,b) => a + Math.random()*(b-a);
+const randi = (a,b) => Math.round(rand(a,b));
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+const pick = arr => arr[Math.floor(Math.random()*arr.length)];
+function shuffle(arr){ const a=[...arr]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+const overall = p => Math.round((p.atk+p.def+p.syn+p.form)/4);
+const fmtSigned = n => (n>0?"+":"") + Math.round(n);
+let toastTimer = null;
+function toast(msg){
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove("show"), 2200);
+}
+
+/* ============================== LOCAL LEADERBOARD ============================== */
+/* Top-10 personal bests, stored only in this browser (localStorage).
+   No account, no network — perfect for a booth demo: the next player
+   chases the scores already on the machine. */
+const LB_KEY = "draft-duel-leaderboard-v1", LB_MAX = 10;
+function loadLeaderboard(){
+  try{
+    const raw = localStorage.getItem(LB_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list.filter(e=>e && typeof e.rating==="number") : [];
+  }catch(_){ return []; }
+}
+function saveLeaderboard(list){
+  try{ localStorage.setItem(LB_KEY, JSON.stringify(list.slice(0,LB_MAX))); }catch(_){}
+}
+function recordLeaderboard(entry){
+  const before = loadLeaderboard();
+  const personalBest = before.length===0 || entry.rating > before[0].rating;
+  const list = [...before, entry].sort((a,b)=>b.rating-a.rating).slice(0,LB_MAX);
+  saveLeaderboard(list);
+  return { list, rank:list.indexOf(entry), personalBest };
+}
+function clearLeaderboard(){
+  try{ localStorage.removeItem(LB_KEY); }catch(_){}
+}
+function leaderboardHTML(highlightDate){
+  const list = loadLeaderboard();
+  const medals = ["🥇","🥈","🥉"];
+  const rows = list.map((e,i)=>`
+    <li class="lb-row ${e.date===highlightDate?"me":""}">
+      <span class="lb-rank">${medals[i]||"#"+(i+1)}</span>
+      <span class="lb-pts">${e.rating} pts · ${e.grade}</span>
+      <span>${e.won?"✅":"❌"} ${e.scoreMe}–${e.scoreFoe}
+        <span class="lb-meta">${e.team} vs ${e.enemy} · ${e.difficulty} · MVP ${e.mvp}${e.predictionHit?" 🎯":""}</span></span>
+      <span class="lb-date">${new Date(e.date).toLocaleDateString()}</span>
+    </li>`).join("");
+  return `
+  <div class="lb">
+    <div class="lb-head">
+      <h3>🏅 Local leaderboard — top ${LB_MAX} on this device</h3>
+      ${list.length?`<button type="button" class="btn small secondary" data-action="clear-lb">Clear</button>`:""}
+    </div>
+    ${list.length
+      ? `<ol class="lb-list">${rows}</ol>`
+      : `<p class="lb-empty">No results yet. Finish a match and your rating lands here — then try to beat yourself.</p>`}
+  </div>`;
+}
+
+/* ============================== STATE ============================== */
+let S = null;
+function freshState(){
+  return {
+    screen:"start", difficulty:"pro", myTeam:null, enemyTeam:null,
+    draftRound:0, candidates:[], myRoster:{}, enemyRoster:{},
+    pickDeadline:0, pickTimer:null, timeBanked:0,
+    predictedMvp:null, rounds:[], score:{me:0,foe:0},
+    simIndex:0, simTimer:null, simSpeed:1, simPaused:false,
+    contributions:{}, startedAt:Date.now(),
+    leaderboardSaved:false, leaderboardRank:null, personalBest:false, resultDate:null
+  };
+}
+
+/* ============================== GENERATION ============================== */
+let usedNames = new Set();
+function genPlayer(role, mean, archetype){
+  let name; do { name = pick(CALLSIGNS); } while(usedNames.has(name));
+  usedNames.add(name);
+  const base = () => clamp(Math.round(mean + rand(-9,9)), 55, 97);
+  const p = { name, role:role.id, atk:base(), def:base(), syn:base(), form:base(),
+              style:pick(Object.keys(STYLES)), trait:pick(TRAITS), hue:randi(0,359) };
+  // role flavour
+  if(role.id==="duelist") p.atk = clamp(p.atk+5,55,98);
+  if(role.id==="igl")     p.syn = clamp(p.syn+6,55,98);
+  if(role.id==="sniper"){ p.atk = clamp(p.atk+4,55,98); p.form = clamp(p.form+3,55,98); }
+  if(role.id==="support"){p.def = clamp(p.def+5,55,98); p.syn = clamp(p.syn+3,55,98); }
+  // draft archetypes force real trade-offs
+  if(archetype==="glass"){ p.atk=clamp(p.atk+9,55,99); p.def=clamp(p.def-8,50,97); }
+  if(archetype==="wall"){  p.def=clamp(p.def+9,55,99); p.atk=clamp(p.atk-7,50,97); }
+  if(archetype==="brain"){ p.syn=clamp(p.syn+9,55,99); p.form=clamp(p.form-6,50,97); }
+  if(archetype==="streaky"){p.form=clamp(p.form+10,55,99); p.syn=clamp(p.syn-7,50,97); }
+  return p;
+}
+function applyPerk(roster, team){
+  Object.values(roster).forEach(p=>{ p[team.perk] = clamp(p[team.perk]+3,55,99); });
+}
+function genEnemyRoster(){
+  const mean = DIFFS[S.difficulty].enemyMean, roster = {};
+  ROLES.forEach(r => roster[r.id] = genPlayer(r, mean + rand(-3,3)));
+  applyPerk(roster, S.enemyTeam);
+  return roster;
+}
+function genCandidates(role){
+  const arch = shuffle(["glass","wall","brain","streaky"]);
+  const mean = 79 + S.draftRound; // later picks trend slightly stronger
+  return [ genPlayer(role, mean+rand(-2,3), arch[0]),
+           genPlayer(role, mean+rand(-2,3), arch[1]) ];
+}
+
+/* ============================== RENDER: SHARED ============================== */
+function statBar(label, v, color){
+  return `<div class="stat"><span class="k">${label}</span>
+    <span class="bar"><i data-w="${v}" style="background:${color}"></i></span>
+    <span class="v">${v}</span></div>`;
+}
+function playerCard(p, opts={}){
+  const role = ROLES.find(r=>r.id===p.role);
+  const inner = `
+    <div class="phead">
+      <div class="avatar" style="background:linear-gradient(140deg,hsl(${p.hue},85%,55%),hsl(${(p.hue+70)%360},85%,42%))">${p.name.slice(0,2).toUpperCase()}</div>
+      <div><div class="pname">${role.icon} ${p.name}</div>
+           <div class="prole">${role.name} · ${role.desc}</div></div>
+      <div class="ovr"><div class="v">${overall(p)}</div><div class="k">OVR</div></div>
+    </div>
+    ${statBar("ATK",p.atk,"linear-gradient(90deg,#fb7185,#f472b6)")}
+    ${statBar("DEF",p.def,"linear-gradient(90deg,#38bdf8,#22d3ee)")}
+    ${statBar("SYN",p.syn,"linear-gradient(90deg,#8b5cf6,#c084fc)")}
+    ${statBar("FORM",p.form,"linear-gradient(90deg,#fbbf24,#f59e0b)")}
+    <div class="tags">
+      <span class="tag style ${p.style}">${STYLES[p.style].name}</span>
+      <span class="tag trait">★ ${p.trait.name}</span>
+    </div>
+    <p class="trait-desc">${STYLES[p.style].blurb} ${p.trait.desc}</p>`;
+  if(opts.button){
+    return `<button type="button" class="card pcard ${opts.selected?"selected":""}" data-action="${opts.action}" data-arg="${opts.arg??""}" aria-label="Pick ${p.name}">${inner}</button>`;
+  }
+  return `<div class="card pcard">${inner}</div>`;
+}
+function animateBars(scope=document){
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    scope.querySelectorAll(".bar i").forEach(el=>{ el.style.width = el.dataset.w + "%"; });
+  }));
+}
+function rosterStrip(roster, revealUpTo=99){
+  return `<div class="roster-strip">${ROLES.map((r,i)=>{
+    const p = roster[r.id];
+    if(p && i < revealUpTo)
+      return `<div class="slot"><div class="r">${r.icon} ${r.name}</div><div class="n">${p.name}</div><div class="o">OVR ${overall(p)} · ${STYLES[p.style].name}</div></div>`;
+    return `<div class="slot empty"><div class="r">${r.icon} ${r.name}</div><div class="n">${p?"? ? ?":"— empty —"}</div></div>`;
+  }).join("")}</div>`;
+}
+
+/* ============================== RENDER: START ============================== */
+function renderStart(){
+  S.screen = "start";
+  $("#app").innerHTML = `
+  <section class="panel">
+    <h3>Step 1 · Choose your franchise</h3>
+    <h2>Draft smart. Predict boldly. Win the duel.</h2>
+    <p class="lead">Five picks, ten seconds each. Every player is randomly generated with real trade-offs —
+      a glass-cannon Duelist or a brick-wall Support? Then call your MVP and watch a best-of-nine
+      simulation where <b>every single point is explained</b>: stat matchups, style counters, traits and dice.</p>
+    <div class="grid cols3 mt" id="teamGrid">
+      ${TEAMS.map(t=>`
+        <button type="button" class="card ${S.myTeam?.id===t.id?"selected":""}" data-action="team" data-arg="${t.id}">
+          <div style="font-size:38px">${t.emoji}</div>
+          <div class="pname" style="margin-top:6px">${t.name}</div>
+          <p class="trait-desc">${t.perkText}</p>
+        </button>`).join("")}
+    </div>
+    <div class="row between mt">
+      <div>
+        <h3 style="margin-bottom:8px">Opponent strength</h3>
+        <div class="seg" role="group" aria-label="Difficulty">
+          ${Object.entries(DIFFS).map(([k,d])=>`<button type="button" class="${S.difficulty===k?"on":""}" data-action="diff" data-arg="${k}" title="${d.label}">${d.name}</button>`).join("")}
+        </div>
+      </div>
+      <button type="button" class="btn" data-action="start" ${S.myTeam?"":"disabled"}>▶ Start the draft</button>
+    </div>
+    <div class="how">
+      <div class="step"><div class="num">1</div><b>Draft (5 picks)</b>
+        <p>Two candidates per role, 10 seconds per pick. Bank leftover seconds for bonus points. Styles counter each other: <b>Aggro → Sustain → Control → Aggro</b>.</p></div>
+      <div class="step"><div class="num">2</div><b>Predict your MVP</b>
+        <p>Call which of your players will contribute most. A correct call earns +100 rating points.</p></div>
+      <div class="step"><div class="num">3</div><b>Watch it unfold</b>
+        <p>Best of nine, first to five. Each round shows the full math — no black box, just readable cause and effect.</p></div>
+    </div>
+    ${leaderboardHTML(null)}
+  </section>`;
+}
+
+/* ============================== DRAFT ============================== */
+function startDraft(){
+  usedNames = new Set();
+  const others = TEAMS.filter(t=>t.id!==S.myTeam.id);
+  S.enemyTeam = pick(others);
+  S.enemyRoster = genEnemyRoster();
+  S.myRoster = {}; S.draftRound = 0; S.timeBanked = 0;
+  nextPick();
+}
+function nextPick(){
+  if(S.draftRound >= ROLES.length){ renderPredict(); return; }
+  S.screen = "draft";
+  const role = ROLES[S.draftRound];
+  S.candidates = genCandidates(role);
+  S.pickDeadline = Date.now() + PICK_SECONDS*1000;
+  renderDraft();
+  clearInterval(S.pickTimer);
+  S.pickTimer = setInterval(()=>{
+    const left = Math.max(0,(S.pickDeadline-Date.now())/1000);
+    const bar = $("#pickBar"), label = $("#pickSecs");
+    if(bar) bar.style.width = (left/PICK_SECONDS*100)+"%";
+    if(label) label.textContent = left.toFixed(1)+"s";
+    if(left<=0){ clearInterval(S.pickTimer); chooseCandidate(overall(S.candidates[0])>=overall(S.candidates[1])?0:1, true); }
+  },100);
+}
+function renderDraft(){
+  const role = ROLES[S.draftRound];
+  $("#app").innerHTML = `
+  <section class="panel">
+    <div class="row between">
+      <div><h3>Draft · Pick ${S.draftRound+1} of ${ROLES.length}</h3>
+      <h2>${role.icon} Choose your ${role.name}</h2></div>
+      <div style="text-align:right">
+        <div class="progress-dots">${ROLES.map((_,i)=>`<span class="${i<S.draftRound?"done":i===S.draftRound?"now":""}"></span>`).join("")}</div>
+        <div class="mt-s" style="color:var(--gold);font-weight:800">⏱ <span id="pickSecs">${PICK_SECONDS.toFixed(1)}s</span></div>
+      </div>
+    </div>
+    <div class="timerbar"><i id="pickBar" style="width:100%"></i></div>
+    <p class="counter-note mt-s">Opponent: <b>${S.enemyTeam.emoji} ${S.enemyTeam.name}</b> (${DIFFS[S.difficulty].name}) ·
+      their ${role.name} is already locked in — but hidden. Counter-pick blind, or take the best player available?
+      Leftover seconds are banked for rating points.</p>
+    <div class="draft-grid mt">
+      ${playerCard(S.candidates[0],{button:true,action:"pick",arg:0})}
+      <div class="vs">VS</div>
+      ${playerCard(S.candidates[1],{button:true,action:"pick",arg:1})}
+    </div>
+    <h3 class="mt">Your roster · ${S.myTeam.emoji} ${S.myTeam.name}</h3>
+    ${rosterStrip(S.myRoster)}
+    <h3 class="mt">Enemy roster · ${S.enemyTeam.emoji} ${S.enemyTeam.name} (revealed as you draft)</h3>
+    ${rosterStrip(S.enemyRoster, S.draftRound)}
+  </section>`;
+  animateBars();
+}
+function chooseCandidate(idx, auto=false){
+  clearInterval(S.pickTimer);
+  const role = ROLES[S.draftRound];
+  const chosen = S.candidates[idx];
+  const left = Math.max(0,(S.pickDeadline-Date.now())/1000);
+  if(!auto) S.timeBanked += left;
+  S.myRoster[role.id] = chosen;
+  S.draftRound++;
+  toast(auto ? `⏱ Time! Auto-picked ${chosen.name}` : `✅ ${chosen.name} joins ${S.myTeam.name} (+${left.toFixed(1)}s banked)`);
+  nextPick();
+}
+
+/* ============================== PREDICT ============================== */
+function renderPredict(){
+  S.screen = "predict";
+  if(!S.perkApplied){ applyPerk(S.myRoster, S.myTeam); S.perkApplied = true; }
+  const avg = r => Math.round(Object.values(r).reduce((s,p)=>s+overall(p),0)/5);
+  $("#app").innerHTML = `
+  <section class="panel">
+    <h3>Step 2 · The prediction</h3>
+    <h2>Who will be your MVP?</h2>
+    <p class="lead">Team perk applied (${S.myTeam.perkText}). Your roster averages
+      <b style="color:var(--text)">OVR ${avg(S.myRoster)}</b> against
+      <b style="color:var(--text)">${S.enemyTeam.emoji} ${S.enemyTeam.name} OVR ${avg(S.enemyRoster)}</b>.
+      Call your MVP now — a correct prediction is worth <b style="color:var(--gold)">+100 rating points</b>.</p>
+    <div class="grid cols2 mt">
+      ${ROLES.map(r=>playerCard(S.myRoster[r.id],{button:true,action:"mvp",arg:r.id,selected:S.predictedMvp===r.id})).join("")}
+      <div class="card">
+        <h3>Enemy scouting report</h3>
+        ${rosterStrip(S.enemyRoster)}
+        <p class="counter-note mt-s">Style counters: <b>Aggro</b> beats <b>Sustain</b>, <b>Sustain</b> beats
+        <b>Control</b>, <b>Control</b> beats <b>Aggro</b> (+7 power). Rounds rotate through roles, so every matchup matters.</p>
+      </div>
+    </div>
+    <div class="row mt">
+      <button type="button" class="btn" data-action="simulate" ${S.predictedMvp?"":"disabled"}>⚔️ Simulate the match</button>
+      <button type="button" class="btn secondary" data-action="restart">↺ Redraft</button>
+    </div>
+  </section>`;
+  animateBars();
+}
+
+/* ============================== SIMULATION ============================== */
+function traitBonus(p, ctx){
+  switch(p.trait.id){
+    case "clutch":    return (ctx.round>=7 && Math.abs(ctx.myScore-ctx.foeScore)<=1) ? 6 : 0;
+    case "anchor":    return ctx.myScore>=ctx.foeScore ? 5 : 0;
+    case "playmaker": return 4;
+    case "hot":       return ctx.wonLast ? 5 : 0;
+    default:          return 0;
+  }
+}
+function computePower(me, foe, ctx){
+  const factors = [];
+  let power = 50;
+  const atkEdge = (me.atk - foe.def) * 0.6;
+  power += atkEdge;
+  factors.push({label:`ATK ${me.atk} vs DEF ${foe.def}`, val:atkEdge});
+  const synEdge = (me.syn - foe.syn) * 0.3;
+  power += synEdge;
+  factors.push({label:`Synergy ${me.syn} vs ${foe.syn}`, val:synEdge});
+  const formEdge = (me.form - foe.form) * 0.2;
+  power += formEdge;
+  factors.push({label:`Form ${me.form} vs ${foe.form}`, val:formEdge});
+  let styleVal = 0;
+  if(STYLES[me.style].beats === foe.style) styleVal = 7;
+  else if(STYLES[foe.style].beats === me.style) styleVal = -7;
+  power += styleVal;
+  factors.push({label:`Style ${STYLES[me.style].name} vs ${STYLES[foe.style].name}${styleVal>0?" (counter!)":styleVal<0?" (countered)":""}`, val:styleVal});
+  const tb = traitBonus(me, ctx);
+  if(tb) { power += tb; factors.push({label:`Trait ★ ${me.trait.name}`, val:tb}); }
+  let dice = rand(-6,6);
+  if(me.trait.id==="wildcard"){ const chaos = rand(-8,8); dice += chaos;
+    factors.push({label:"Wildcard chaos roll", val:chaos}); }
+  if(me.trait.id==="calm" && dice<0) dice /= 2;
+  power += dice;
+  factors.push({label:"Dice roll", val:dice});
+  return { power: Math.round(power), factors };
+}
+function simulateRound(i){
+  const role = ROLES[i % ROLES.length];
+  const me = S.myRoster[role.id], foe = S.enemyRoster[role.id];
+  const last = S.rounds[S.rounds.length-1];
+  const ctxMe  = { round:i+1, myScore:S.score.me,  foeScore:S.score.foe, wonLast:last?.winner==="me" };
+  const ctxFoe = { round:i+1, myScore:S.score.foe, foeScore:S.score.me,  wonLast:last?.winner==="foe" };
+  const a = computePower(me, foe, ctxMe);
+  const b = computePower(foe, me, ctxFoe);
+  const winner = a.power >= b.power ? "me" : "foe";
+  if(winner==="me"){ S.score.me++; S.contributions[role.id]=(S.contributions[role.id]||0)+1; }
+  else S.score.foe++;
+  const topFactor = [...a.factors].sort((x,y)=>Math.abs(y.val)-Math.abs(x.val))[0];
+  const round = { n:i+1, role, me, foe, a, b, winner,
+    margin: Math.abs(a.power-b.power),
+    headline: winner==="me"
+      ? `${me.name} takes it for ${S.myTeam.name} — biggest swing: ${topFactor.label} (${fmtSigned(topFactor.val)}).`
+      : `${foe.name} answers for ${S.enemyTeam.name} (${b.power} vs ${a.power}).` };
+  S.rounds.push(round);
+  return round;
+}
+function renderMatch(){
+  S.screen = "match";
+  $("#app").innerHTML = `
+  <section class="panel">
+    <div class="scoreboard">
+      <div><div class="team">${S.myTeam.emoji} ${S.myTeam.name}</div>
+           <div class="score" id="scoreMe">0</div><div class="sub">You · MVP pick: ${S.myRoster[S.predictedMvp].name}</div></div>
+      <div><div class="clock" id="matchClock">1:30</div><div class="sub" id="roundLabel">Round 1 of ${TOTAL_ROUNDS} · first to ${WIN_TARGET}</div></div>
+      <div><div class="team">${S.enemyTeam.emoji} ${S.enemyTeam.name}</div>
+           <div class="score" id="scoreFoe">0</div><div class="sub">${DIFFS[S.difficulty].name} opponent</div></div>
+    </div>
+    <div class="duel" id="duel"></div>
+    <div class="row mt">
+      <button type="button" class="btn small" data-action="pause" id="pauseBtn">⏸ Pause</button>
+      <button type="button" class="btn small secondary" data-action="speed" id="speedBtn">⏩ Speed ×1</button>
+      <button type="button" class="btn small secondary" data-action="skip">⏭ Skip to result</button>
+    </div>
+    <div class="log"><h3>📜 Round-by-round breakdown</h3><div id="logBody">
+      <div class="log-item">The arena lights dim. First duel incoming…</div></div></div>
+  </section>`;
+}
+function fighterHTML(p, res, isWinner, decided){
+  const role = ROLES.find(r=>r.id===p.role);
+  return `<div class="fighter ${decided?(isWinner?"winner":"loser"):""}">
+    <div class="phead" style="margin-bottom:4px">
+      <div class="avatar" style="background:linear-gradient(140deg,hsl(${p.hue},85%,55%),hsl(${(p.hue+70)%360},85%,42%))">${p.name.slice(0,2).toUpperCase()}</div>
+      <div><div class="pname">${role.icon} ${p.name}</div>
+      <div class="prole">${role.name} · ${STYLES[p.style].name} · ★ ${p.trait.name}</div></div>
+      <div class="ovr"><div class="v">${overall(p)}</div><div class="k">OVR</div></div>
+    </div>
+    <div class="power">${res.power} <span style="font-size:14px;color:var(--muted)">power</span> ${decided&&isWinner?"👑":""}</div>
+    <ul class="factors">
+      <li>Base <b>50</b></li>
+      ${res.factors.map(f=>`<li>${f.label} <b class="${f.val>=0?"pos":"neg"}">${fmtSigned(f.val)}</b></li>`).join("")}
+    </ul></div>`;
+}
+function stepSimulation(){
+  if(S.simPaused) return;
+  if(S.score.me>=WIN_TARGET || S.score.foe>=WIN_TARGET || S.simIndex>=TOTAL_ROUNDS){
+    clearInterval(S.simTimer); setTimeout(renderResult, 900); return;
+  }
+  const r = simulateRound(S.simIndex++);
+  $("#scoreMe").textContent = S.score.me;
+  $("#scoreFoe").textContent = S.score.foe;
+  const clockLeft = Math.max(0, 90 - r.n*10);
+  $("#matchClock").textContent = Math.floor(clockLeft/60)+":"+String(clockLeft%60).padStart(2,"0");
+  $("#roundLabel").textContent = `Round ${r.n} of ${TOTAL_ROUNDS} · ${r.role.icon} ${r.role.name} duel · first to ${WIN_TARGET}`;
+  $("#duel").innerHTML = fighterHTML(r.me, r.a, r.winner==="me", true)
+                       + fighterHTML(r.foe, r.b, r.winner==="foe", true);
+  const log = $("#logBody");
+  if(S.rounds.length===1) log.innerHTML = "";
+  log.insertAdjacentHTML("afterbegin",
+    `<div class="log-item"><span class="rn">R${r.n}</span> <b>${r.me.name}</b> ${r.a.power} — ${r.b.power} <b>${r.foe.name}</b>. ${r.headline} <b>Score ${S.score.me}–${S.score.foe}.</b></div>`);
+  if(S.score.me>=WIN_TARGET || S.score.foe>=WIN_TARGET || S.simIndex>=TOTAL_ROUNDS){
+    clearInterval(S.simTimer); setTimeout(renderResult, 1400);
+  }
+}
+function startSimulation(){
+  S.rounds=[]; S.score={me:0,foe:0}; S.simIndex=0; S.contributions={};
+  S.simPaused=false; S.simSpeed=1;
+  renderMatch();
+  clearInterval(S.simTimer);
+  setTimeout(stepSimulation, 650);
+  S.simTimer = setInterval(stepSimulation, 2100);
+}
+
+/* ============================== RESULT ============================== */
+function renderResult(){
+  S.screen = "result";
+  clearInterval(S.simTimer);
+  const won = S.score.me > S.score.foe;
+  const mvpRole = Object.entries(S.contributions).sort((a,b)=>b[1]-a[1])[0]?.[0]
+               || ROLES[0].id;
+  const mvp = S.myRoster[mvpRole];
+  const predictionHit = S.predictedMvp === mvpRole;
+  const timeBonus = Math.round(S.timeBanked * 2);
+  const rating = (won?500:150) + Math.abs(S.score.me-S.score.foe)*50
+               + (predictionHit?100:0) + timeBonus
+               + ({rookie:0,pro:75,legend:175}[S.difficulty]);
+  const grade = rating>=850?"S":rating>=700?"A":rating>=550?"B":rating>=400?"C":"D";
+  if(!S.leaderboardSaved){
+    S.leaderboardSaved = true;
+    S.resultDate = new Date().toISOString();
+    const rec = recordLeaderboard({
+      rating, grade, won, scoreMe:S.score.me, scoreFoe:S.score.foe,
+      team:S.myTeam.name, enemy:S.enemyTeam.name,
+      difficulty:DIFFS[S.difficulty].name, mvp:mvp.name,
+      predictionHit, date:S.resultDate
+    });
+    S.leaderboardRank = rec.rank; S.personalBest = rec.personalBest;
+  }
+  const lbNote = S.personalBest ? "🌟 New personal best on this device!"
+    : S.leaderboardRank>=0 ? `🏅 You made the local top ${LB_MAX} — #${S.leaderboardRank+1}.`
+    : "Not in the local top 10 yet — rematch?";
+  const closest = [...S.rounds].sort((a,b)=>a.margin-b.margin)[0];
+  const blowout = [...S.rounds].sort((a,b)=>b.margin-a.margin)[0];
+  const shareText =
+`🏆 DRAFT DUEL — ${won?"VICTORY":"DEFEAT"} ${S.score.me}–${S.score.foe}
+${S.myTeam.emoji} ${S.myTeam.name} vs ${S.enemyTeam.emoji} ${S.enemyTeam.name} (${DIFFS[S.difficulty].name})
+⭐ MVP: ${mvp.name} (${ROLES.find(r=>r.id===mvpRole).name})${predictionHit?" — called it! 🎯":""}
+🎖️ Rating: ${rating} pts (Grade ${grade}) · Draft time banked: ${S.timeBanked.toFixed(1)}s
+Draft smart. Predict boldly. #DraftDuel`;
+  S.shareText = shareText;
+  $("#app").innerHTML = `
+  <section class="panel">
+    <div class="result-hero">
+      <h3>${won?"🏆 Match won":"Match over"}</h3>
+      <div class="big ${won?"win-text":"lose-text"}">${won?"VICTORY":"DEFEAT"} ${S.score.me}–${S.score.foe}</div>
+      <p class="lead" style="margin:10px auto 0">${S.myTeam.emoji} ${S.myTeam.name} vs ${S.enemyTeam.emoji} ${S.enemyTeam.name}
+        · ${DIFFS[S.difficulty].name} · ${S.rounds.length} rounds played</p>
+    </div>
+    <div class="share-card" id="shareCard">
+      <div class="sc-title">DRAFT DUEL · OFFICIAL RESULT</div>
+      <div class="sc-score">${S.score.me} — ${S.score.foe}</div>
+      <div class="sc-line">${S.myTeam.emoji} ${S.myTeam.name} vs ${S.enemyTeam.emoji} ${S.enemyTeam.name}<br>
+        ⭐ MVP <b>${mvp.name}</b> (${ROLES.find(r=>r.id===mvpRole).name}, ${S.contributions[mvpRole]||0} round wins)
+        ${predictionHit?"· 🎯 prediction nailed":"· prediction missed ("+S.myRoster[S.predictedMvp].name+")"}</div>
+      <div class="rating">Grade ${grade} · ${rating} pts</div>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="v">${won?500:150}</div><div class="k">Result points</div></div>
+      <div class="kpi"><div class="v">${predictionHit?"+100":"0"}</div><div class="k">MVP prediction</div></div>
+      <div class="kpi"><div class="v">+${timeBonus}</div><div class="k">Draft speed bonus</div></div>
+      <div class="kpi"><div class="v">${S.timeBanked.toFixed(1)}s</div><div class="k">Time banked</div></div>
+    </div>
+    <div class="grid cols2 mt">
+      <div class="card"><h3>🔍 Key rounds</h3>
+        <p class="counter-note"><b>Closest duel — Round ${closest.n}:</b> ${closest.me.name} ${closest.a.power} vs ${closest.foe.name} ${closest.b.power} (margin ${closest.margin}). ${closest.headline}</p>
+        <p class="counter-note mt-s"><b>Biggest blowout — Round ${blowout.n}:</b> ${blowout.me.name} ${blowout.a.power} vs ${blowout.foe.name} ${blowout.b.power} (margin ${blowout.margin}). ${blowout.headline}</p>
+      </div>
+      <div class="card"><h3>📜 Full breakdown</h3>
+        ${S.rounds.map(r=>`<p class="counter-note" style="padding:4px 0;border-bottom:1px solid rgba(38,50,94,.6)">
+          <b>R${r.n}</b> ${r.role.icon} ${r.me.name} ${r.a.power} — ${r.b.power} ${r.foe.name}
+          ${r.winner==="me"?"✅":"❌"}</p>`).join("")}
+      </div>
+    </div>
+    <p class="lb-note" style="text-align:center;margin-top:20px">${lbNote}</p>
+    ${leaderboardHTML(S.resultDate)}
+    <div class="row mt" style="justify-content:center">
+      <button type="button" class="btn" data-action="copy">📋 Copy share card text</button>
+      <button type="button" class="btn secondary" data-action="rematch">↺ Rematch (same teams)</button>
+      <button type="button" class="btn secondary" data-action="restart">🏠 New game</button>
+    </div>
+  </section>`;
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+/* ============================== EVENTS ============================== */
+document.addEventListener("click", e=>{
+  const el = e.target.closest("[data-action]");
+  if(!el) return;
+  const {action, arg} = el.dataset;
+  if(action==="team"){ S.myTeam = TEAMS.find(t=>t.id===arg); renderStart(); }
+  else if(action==="diff"){ S.difficulty = arg; renderStart(); }
+  else if(action==="start" && S.myTeam){ startDraft(); }
+  else if(action==="pick"){ chooseCandidate(Number(arg)); }
+  else if(action==="mvp"){ S.predictedMvp = arg; renderPredict(); }
+  else if(action==="simulate" && S.predictedMvp){ startSimulation(); }
+  else if(action==="pause"){
+    S.simPaused = !S.simPaused;
+    el.textContent = S.simPaused ? "▶ Resume" : "⏸ Pause";
+  }
+  else if(action==="speed"){
+    S.simSpeed = S.simSpeed===1 ? 2 : S.simSpeed===2 ? 4 : 1;
+    el.textContent = "⏩ Speed ×"+S.simSpeed;
+    clearInterval(S.simTimer);
+    S.simTimer = setInterval(stepSimulation, 2100/S.simSpeed);
+  }
+  else if(action==="skip"){
+    clearInterval(S.simTimer);
+    while(S.score.me<WIN_TARGET && S.score.foe<WIN_TARGET && S.simIndex<TOTAL_ROUNDS)
+      simulateRound(S.simIndex++);
+    renderResult();
+  }
+  else if(action==="copy"){
+    const done = ()=>toast("📋 Share text copied — paste it anywhere!");
+    if(navigator.clipboard?.writeText){
+      navigator.clipboard.writeText(S.shareText).then(done).catch(()=>fallbackCopy(done));
+    } else fallbackCopy(done);
+  }
+  else if(action==="rematch"){
+    const keepTeam=S.myTeam, keepDiff=S.difficulty;
+    S = freshState(); S.myTeam=keepTeam; S.difficulty=keepDiff;
+    startDraft();
+  }
+  else if(action==="clear-lb"){
+    if(confirm("Clear the local leaderboard on this device?")){
+      clearLeaderboard();
+      S.personalBest=false; S.leaderboardRank=-1;
+      if(S.screen==="result") renderResult(); else renderStart();
+      toast("🏅 Leaderboard cleared.");
+    }
+  }
+  else if(action==="restart"){
+    clearInterval(S.pickTimer); clearInterval(S.simTimer);
+    S = freshState(); renderStart();
+    window.scrollTo({top:0,behavior:"smooth"});
+  }
+});
+function fallbackCopy(done){
+  const ta=document.createElement("textarea");
+  ta.value=S.shareText; ta.style.position="fixed"; ta.style.opacity="0";
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand("copy"); done(); }
+  catch(_){ toast("Copy failed — select the card text manually."); }
+  ta.remove();
+}
+document.addEventListener("keydown", e=>{
+  if(S?.screen==="draft" && (e.key==="1"||e.key==="2")) chooseCandidate(Number(e.key)-1);
+});
+
+/* ============================== BOOT ============================== */
+S = freshState();
+renderStart();
+</script>
+</body>
+</html>
