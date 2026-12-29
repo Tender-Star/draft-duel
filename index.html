@@ -188,6 +188,8 @@
   .toast.show{transform:translate(-50%,0)}
   .counter-note{font-size:13.5px;color:var(--muted);line-height:1.65}
   .counter-note b{color:var(--text)}
+  button.chip{cursor:pointer;font:inherit}
+  button.chip:hover{border-color:var(--cyan);color:var(--text)}
 </style>
 </head>
 <body>
@@ -213,6 +215,7 @@
       <span class="chip"><span class="dot"></span><b>Live prototype</b></span>
       <span class="chip">⏱ <b>~90 sec</b> per match</span>
       <span class="chip">🎲 Fictional teams &amp; players</span>
+      <button type="button" class="chip" data-action="sound" id="soundBtn" aria-pressed="true">🔊 Sound on</button>
     </div>
   </header>
   <main id="app" aria-live="polite"></main>
@@ -274,6 +277,99 @@ function toast(msg){
   const t = $("#toast"); t.textContent = msg; t.classList.add("show");
   clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove("show"), 2200);
 }
+
+
+/* ============================== SOUND (WebAudio, zero assets) ============================== */
+/* All effects are synthesized live — no audio files, no network.
+   The context is created/resumed only after a user gesture, so
+   browsers never block it as autoplay. Mute choice persists. */
+const Sound = (() => {
+  let ctx = null, master = null;
+  let muted = false;
+  try{ muted = localStorage.getItem("draft-duel-sound") === "off"; }catch(_){}
+  function unlock(){
+    try{
+      if(!ctx){
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if(!AC) return;
+        ctx = new AC();
+        master = ctx.createGain(); master.gain.value = 0.5;
+        master.connect(ctx.destination);
+      }
+      if(ctx.state === "suspended") ctx.resume();
+    }catch(_){}
+  }
+  function tone(freq, dur=0.12, type="sine", gain=0.18, delay=0, slideTo=null){
+    if(muted || !ctx) return;
+    try{
+      const t0 = ctx.currentTime + delay;
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t0);
+      if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0+dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(gain, t0+0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
+      o.connect(g); g.connect(master);
+      o.start(t0); o.stop(t0+dur+0.05);
+    }catch(_){}
+  }
+  function noise(dur=0.25, gain=0.10, delay=0, from=400, to=2400){
+    if(muted || !ctx) return;
+    try{
+      const t0 = ctx.currentTime + delay;
+      const len = Math.max(1, Math.floor(ctx.sampleRate*dur));
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for(let i=0;i<len;i++) d[i] = (Math.random()*2-1) * (1-i/len);
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      const f = ctx.createBiquadFilter(); f.type = "bandpass"; f.Q.value = 1.1;
+      f.frequency.setValueAtTime(from, t0);
+      f.frequency.exponentialRampToValueAtTime(to, t0+dur);
+      const g = ctx.createGain(); g.gain.value = gain;
+      src.connect(f); f.connect(g); g.connect(master);
+      src.start(t0);
+    }catch(_){}
+  }
+  const seq = (notes, step=0.09, type="triangle", gain=0.18) =>
+    notes.forEach((n,i)=>tone(n, step*1.7, type, gain, i*step));
+  return {
+    unlock,
+    get muted(){ return muted; },
+    toggle(){
+      muted = !muted;
+      try{ localStorage.setItem("draft-duel-sound", muted?"off":"on"); }catch(_){}
+      if(!muted){ unlock(); tone(880,0.1,"triangle",0.16); }
+      return muted;
+    },
+    click(){ tone(660,0.06,"triangle",0.10); },
+    select(){ tone(740,0.08,"triangle",0.14); tone(1108,0.10,"triangle",0.12,0.05); },
+    start(){ noise(0.35,0.08,0,300,2600); seq([523,659,784,1046],0.085,"triangle",0.16); },
+    pick(){ seq([784,1046],0.07,"triangle",0.18); noise(0.18,0.05,0,900,2200); },
+    autoPick(){ tone(392,0.16,"sawtooth",0.08,0,262); },
+    tick(){ tone(1180,0.05,"square",0.05); },
+    mvp(){ seq([659,880,1318],0.08,"triangle",0.15); },
+    whistle(){ tone(2093,0.28,"sine",0.10,0,2637); noise(0.2,0.04,0,1800,3200); },
+    roundWin(){ seq([880,1174],0.07,"triangle",0.16); },
+    roundLose(){ tone(330,0.18,"triangle",0.13,0,247); },
+    matchPoint(){ seq([1046,1046,1568],0.09,"square",0.07); },
+    victory(grade){
+      const base = grade==="S"||grade==="A" ? [523,659,784,1046,1318,1568]
+                 : [523,659,784,1046];
+      seq(base,0.11,"triangle",0.18);
+      noise(0.7,0.06,0.1,600,3600);
+      tone(2093,0.5,"sine",0.08,base.length*0.11);
+    },
+    defeat(){ seq([392,330,262],0.16,"triangle",0.14); },
+    copy(){ seq([988,1318],0.06,"sine",0.12); }
+  };
+})();
+function refreshSoundBtn(){
+  const b = $("#soundBtn");
+  if(!b) return;
+  b.textContent = Sound.muted ? "🔇 Sound off" : "🔊 Sound on";
+  b.setAttribute("aria-pressed", String(!Sound.muted));
+}
+document.addEventListener("pointerdown", ()=>Sound.unlock(), {once:false});
 
 /* ============================== LOCAL LEADERBOARD ============================== */
 /* Top-10 personal bests, stored only in this browser (localStorage).
@@ -470,6 +566,7 @@ function nextPick(){
   const role = ROLES[S.draftRound];
   S.candidates = genCandidates(role);
   S.pickDeadline = Date.now() + PICK_SECONDS*1000;
+  S.lastTickSec = null;
   renderDraft();
   clearInterval(S.pickTimer);
   S.pickTimer = setInterval(()=>{
@@ -477,6 +574,8 @@ function nextPick(){
     const bar = $("#pickBar"), label = $("#pickSecs");
     if(bar) bar.style.width = (left/PICK_SECONDS*100)+"%";
     if(label) label.textContent = left.toFixed(1)+"s";
+    const whole = Math.ceil(left);
+    if(left>0 && left<=3.05 && whole!==S.lastTickSec){ S.lastTickSec = whole; Sound.tick(); }
     if(left<=0){ clearInterval(S.pickTimer); chooseCandidate(overall(S.candidates[0])>=overall(S.candidates[1])?0:1, true); }
   },100);
 }
@@ -516,6 +615,7 @@ function chooseCandidate(idx, auto=false){
   if(!auto) S.timeBanked += left;
   S.myRoster[role.id] = chosen;
   S.draftRound++;
+  if(auto) Sound.autoPick(); else Sound.pick();
   toast(auto ? `⏱ Time! Auto-picked ${chosen.name}` : `✅ ${chosen.name} joins ${S.myTeam.name} (+${left.toFixed(1)}s banked)`);
   nextPick();
 }
@@ -649,6 +749,9 @@ function stepSimulation(){
     clearInterval(S.simTimer); setTimeout(renderResult, 900); return;
   }
   const r = simulateRound(S.simIndex++);
+  if(r.winner==="me") Sound.roundWin(); else Sound.roundLose();
+  if((S.score.me===WIN_TARGET-1 || S.score.foe===WIN_TARGET-1)
+     && S.score.me<WIN_TARGET && S.score.foe<WIN_TARGET) Sound.matchPoint();
   $("#scoreMe").textContent = S.score.me;
   $("#scoreFoe").textContent = S.score.foe;
   const clockLeft = Math.max(0, 90 - r.n*10);
@@ -668,6 +771,7 @@ function startSimulation(){
   S.rounds=[]; S.score={me:0,foe:0}; S.simIndex=0; S.contributions={};
   S.simPaused=false; S.simSpeed=1;
   renderMatch();
+  Sound.whistle();
   clearInterval(S.simTimer);
   setTimeout(stepSimulation, 650);
   S.simTimer = setInterval(stepSimulation, 2100);
@@ -687,6 +791,8 @@ function renderResult(){
                + (predictionHit?100:0) + timeBonus
                + ({rookie:0,pro:75,legend:175}[S.difficulty]);
   const grade = rating>=850?"S":rating>=700?"A":rating>=550?"B":rating>=400?"C":"D";
+  if(!S.resultSoundPlayed){ S.resultSoundPlayed = true;
+    if(won) Sound.victory(grade); else Sound.defeat(); }
   if(!S.leaderboardSaved){
     S.leaderboardSaved = true;
     S.resultDate = new Date().toISOString();
@@ -758,19 +864,22 @@ Draft smart. Predict boldly. #DraftDuel`;
 document.addEventListener("click", e=>{
   const el = e.target.closest("[data-action]");
   if(!el) return;
+  Sound.unlock();
   const {action, arg} = el.dataset;
-  if(action==="team"){ S.myTeam = TEAMS.find(t=>t.id===arg); renderStart(); }
-  else if(action==="diff"){ S.difficulty = arg; renderStart(); }
-  else if(action==="start" && S.myTeam){ startDraft(); }
+  if(action==="sound"){ Sound.toggle(); refreshSoundBtn();
+    toast(Sound.muted ? "🔇 Sound off" : "🔊 Sound on"); return; }
+  if(action==="team"){ S.myTeam = TEAMS.find(t=>t.id===arg); Sound.select(); renderStart(); }
+  else if(action==="diff"){ S.difficulty = arg; Sound.click(); renderStart(); }
+  else if(action==="start" && S.myTeam){ Sound.start(); startDraft(); }
   else if(action==="pick"){ chooseCandidate(Number(arg)); }
-  else if(action==="mvp"){ S.predictedMvp = arg; renderPredict(); }
+  else if(action==="mvp"){ S.predictedMvp = arg; Sound.mvp(); renderPredict(); }
   else if(action==="simulate" && S.predictedMvp){ startSimulation(); }
   else if(action==="pause"){
-    S.simPaused = !S.simPaused;
+    S.simPaused = !S.simPaused; Sound.click();
     el.textContent = S.simPaused ? "▶ Resume" : "⏸ Pause";
   }
   else if(action==="speed"){
-    S.simSpeed = S.simSpeed===1 ? 2 : S.simSpeed===2 ? 4 : 1;
+    S.simSpeed = S.simSpeed===1 ? 2 : S.simSpeed===2 ? 4 : 1; Sound.click();
     el.textContent = "⏩ Speed ×"+S.simSpeed;
     clearInterval(S.simTimer);
     S.simTimer = setInterval(stepSimulation, 2100/S.simSpeed);
@@ -782,7 +891,7 @@ document.addEventListener("click", e=>{
     renderResult();
   }
   else if(action==="copy"){
-    const done = ()=>toast("📋 Share text copied — paste it anywhere!");
+    const done = ()=>{ Sound.copy(); toast("📋 Share text copied — paste it anywhere!"); };
     if(navigator.clipboard?.writeText){
       navigator.clipboard.writeText(S.shareText).then(done).catch(()=>fallbackCopy(done));
     } else fallbackCopy(done);
@@ -790,7 +899,7 @@ document.addEventListener("click", e=>{
   else if(action==="rematch"){
     const keepTeam=S.myTeam, keepDiff=S.difficulty;
     S = freshState(); S.myTeam=keepTeam; S.difficulty=keepDiff;
-    startDraft();
+    Sound.start(); startDraft();
   }
   else if(action==="clear-lb"){
     if(confirm("Clear the local leaderboard on this device?")){
@@ -802,7 +911,7 @@ document.addEventListener("click", e=>{
   }
   else if(action==="restart"){
     clearInterval(S.pickTimer); clearInterval(S.simTimer);
-    S = freshState(); renderStart();
+    S = freshState(); Sound.click(); renderStart();
     window.scrollTo({top:0,behavior:"smooth"});
   }
 });
@@ -821,6 +930,7 @@ document.addEventListener("keydown", e=>{
 /* ============================== BOOT ============================== */
 S = freshState();
 renderStart();
+refreshSoundBtn();
 </script>
 </body>
 </html>
